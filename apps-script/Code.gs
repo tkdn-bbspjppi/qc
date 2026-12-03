@@ -17,7 +17,7 @@ function doPost(e) {
   let out;
   try {
     const req = JSON.parse(e.postData.contents);
-    if (!ACCESS_KEY || ACCESS_KEY === 'GANTI-DENGAN-KODE-RAHASIA') throw new Error('ACCESS_KEY belum diatur di Code.gs');
+    if (!ACCESS_KEY || ACCESS_KEY.indexOf('GANTI') === 0) throw new Error('ACCESS_KEY belum diatur di Code.gs');
     if (req.key !== ACCESS_KEY) throw new Error('Kode akses salah');
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
