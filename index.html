@@ -662,10 +662,10 @@ const SECTIONS=[
 const DEFAULT_RULES=['Peraturan Menteri Perindustrian Nomor 35 Tahun 2025','Peraturan Menteri Perindustrian Nomor 31 Tahun 2022','Peraturan Menteri Perindustrian Nomor 22 Tahun 2020'];
 const rng=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 const TYPES=[
- {id:'sendiri',label:'TKDN Barang Produksi Sendiri',sec:'tkdn',idx:rng(0,12)},
+ {id:'sendiri',label:'TKDN Barang Produksi Sendiri',sec:'tkdn',idx:[...rng(0,12),19,22,23]},
  {id:'kerjasama',label:'TKDN Barang Kerjasama Produksi',sec:'tkdn',idx:[...rng(0,12),...rng(15,23)]},
- {id:'jasa',label:'TKDN Jasa Industri',sec:'tkdn',idx:[...rng(0,9),13]},
- {id:'gabungan',label:'TKDN Gabungan Barang dan Jasa',sec:'tkdn',idx:[...rng(0,9),14]},
+ {id:'jasa',label:'TKDN Jasa Industri',sec:'tkdn',idx:[...rng(0,9),13,19,22,23]},
+ {id:'gabungan',label:'TKDN Gabungan Barang dan Jasa',sec:'tkdn',idx:[...rng(0,9),14,19,22,23]},
  {id:'bmp',label:'BMP',sec:'bmp',idx:rng(0,9)}
 ];
 function flatten(sec,idx){
