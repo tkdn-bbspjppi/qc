@@ -36,6 +36,20 @@ PIN (4–12 karakter) dibuat pemilik tanda tangan saat mendaftar. Di server PIN 
 
 Agar pengguna hanya perlu mengisi kode akses, isi `DEFAULT_SYNC_URL` di `index.html` dengan URL `/exec`.
 
+## Arsip otomatis ke Google Drive
+
+Setiap kali pengguna yang sudah terhubung mengklik **Unduh Excel** atau **Unduh PDF**, salinan file juga disimpan ke Drive pemilik script:
+
+```
+QC TKDN - Hasil / <Jenis Evaluasi> / <Tahun> / QC <Jenis> - <Perusahaan> - <Tanggal>.pdf|xlsx
+```
+
+- Folder dibuat otomatis pada penyimpanan pertama. Nama file yang sama diberi akhiran `(2)`, `(3)`, dan seterusnya, sehingga tidak ada yang tertimpa.
+- Jika penyimpanan ke Drive gagal (misalnya koneksi putus), file tetap terunduh ke komputer dan aplikasi menampilkan pemberitahuan.
+- Folder dimiliki pemilik script. **Bagikan folder** `QC TKDN - Hasil` lewat Google Drive kepada orang yang perlu membukanya.
+- Tidak butuh izin tambahan jika Anda sudah menjalankan `otorisasi` sebelumnya. Cukup tempel `Code.gs` terbaru dan deploy versi baru.
+- Pengguna yang tidak terhubung ke penyimpanan bersama hanya mengunduh seperti biasa.
+
 ## Mengelola
 
 - **Mengubah `Code.gs` kemudian:** simpan, lalu **Deploy → Kelola deployment → ikon pensil → Versi: Versi baru → Deploy**. URL tetap sama.

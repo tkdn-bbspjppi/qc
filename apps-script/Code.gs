@@ -48,6 +48,20 @@ function handle_(req, role) {
   switch (req.action) {
     case 'get':
       break;
+    case 'saveFile': { // arsipkan hasil (PDF/Excel) ke folder Drive: Hasil / Jenis Evaluasi / Tahun
+      const MIME = { pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+      const name = safeName_(req.name);
+      const ext = name.split('.').pop().toLowerCase();
+      if (!MIME[ext]) throw new Error('Jenis file tidak didukung');
+      const data = String(req.data || '');
+      if (!data || data.length > 25000000) throw new Error('Ukuran file tidak valid');
+      const jenis = safeName_(req.jenis) || 'Lainnya';
+      const year = /^\d{4}$/.test(String(req.year)) ? String(req.year) : String(new Date().getFullYear());
+      const folder = sub_(sub_(root_(), jenis), year);
+      const finalName = uniqueName_(folder, name);
+      const f = folder.createFile(Utilities.newBlob(Utilities.base64Decode(data), MIME[ext], finalName));
+      return { ok: true, role: role, name: finalName, url: f.getUrl(), folderUrl: folder.getUrl() };
+    }
     case 'connect': // admin: gabungkan data dari browser; pengguna: hanya membaca
       if (role === 'admin') {
         const inc = req.master || {};
@@ -109,6 +123,31 @@ function handle_(req, role) {
       throw new Error('Aksi tidak dikenal');
   }
   return { ok: true, role: role, master: { signers: m.signers.map(pub_), rules: m.rules }, rev: m.rev };
+}
+
+/* ---- Arsip Drive ---- */
+function safeName_(s) { return String(s || '').replace(/[\\\/:*?"<>|\u0000-\u001f]/g, '').trim().slice(0, 120); }
+function root_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('ROOT_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* dibuat ulang */ } }
+  const f = DriveApp.createFolder('QC TKDN - Hasil');
+  props.setProperty('ROOT_ID', f.getId());
+  return f;
+}
+function sub_(parent, name) {
+  const it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+function uniqueName_(folder, name) {
+  if (!folder.getFilesByName(name).hasNext()) return name;
+  const dot = name.lastIndexOf('.');
+  const base = name.slice(0, dot), ext = name.slice(dot);
+  for (let n = 2; n < 100; n++) {
+    const c = base + ' (' + n + ')' + ext;
+    if (!folder.getFilesByName(c).hasNext()) return c;
+  }
+  return base + ' (' + Date.now() + ')' + ext;
 }
 
 /* ---- PIN ---- */
