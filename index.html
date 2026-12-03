@@ -874,7 +874,7 @@ async function exportXlsx(){
   const m=model();
   const wb=new ExcelJS.Workbook();wb.creator='QC Evaluator TKDN';wb.created=new Date();
   const ws=wb.addWorksheet('Form Evaluasi',{views:[{showGridLines:false}],
-    pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.7,right:.7,top:.75,bottom:.75,header:.3,footer:.3}}});
+    pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:1,horizontalCentered:true,margins:{left:.7,right:.7,top:.75,bottom:.75,header:.3,footer:.3}}});
   ws.properties.defaultRowHeight=15;
   const W=[4,5.4,4.6,10,5.2,39.2,14.5,15.2];ws.columns=W.map(w=>({width:w}));
   const pxW=W.map(w=>Math.round(w*7)), colX=i=>pxW.slice(0,i).reduce((a,b)=>a+b,0);
@@ -959,57 +959,68 @@ async function exportXlsx(){
 /* ---------- Ekspor PDF ---------- */
 async function exportPdf(){
   const m=model();const {jsPDF}=window.jspdf;
+  const l1=await loadImg(LOGO1),l2=await loadImg(LOGO2);
+  // Coba tata letak makin ringkas sampai muat 1 halaman; jika tak muat, pakai ukuran normal (multi-halaman).
+  let doc=null;
+  for(const s of [1,.96,.92,.88,.84,.8,.76,.72]){
+    const d=drawPdf(jsPDF,m,l1,l2,s);
+    if(s===1)doc=d;
+    if(d.getNumberOfPages()===1){doc=d;break}
+  }
+  const n=doc.getNumberOfPages();doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(120);
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.text(`Halaman ${i} dari ${n}`,105,290,{align:'center'})}
+  download(doc.output('blob'),fileBase(m)+'.pdf');
+}
+function drawPdf(jsPDF,m,l1,l2,s){
   const doc=new jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
-  doc.setProperties({title:'Formulir Checklist Evaluasi TKDN - '+m.company});
-  const L=15,R=195,CW=R-L,BOT=280,TOP=14;
+  doc.setProperties({title:'Formulir Checklist Evaluasi - '+m.company});
+  const L=15,R=195,CW=R-L,BOT=282,TOP=14*s;
   const CH=[5.4,4.6,10,5.2,39.2,14.5,15.2],tot=CH.reduce((a,b)=>a+b,0),k=CW/tot;
   const cw=CH.map(c=>c*k); const xNo=L,xC=xNo+cw[0],xD=xC+cw[1],xG=xC+cw[1]+cw[2]+cw[3]+cw[4],xH=xG+cw[5];
-  const FS=9.5,LH=4.3;
-  const l1=await loadImg(LOGO1),l2=await loadImg(LOGO2);
+  const FS=9.5*s,LH=4.3*s,MINH=6.4*s;
   let y=TOP;
-  doc.addImage(LOGO1,'PNG',L,y,20*l1.naturalWidth/l1.naturalHeight,20);
-  const lw=50;doc.addImage(LOGO2,'PNG',R-lw,y+2,lw,lw*l2.naturalHeight/l2.naturalWidth);
-  y+=31;
-  // judul
-  doc.setFontSize(11);
+  const lh=20*s;doc.addImage(LOGO1,'PNG',L,y,lh*l1.naturalWidth/l1.naturalHeight,lh);
+  const lw=50*s;doc.addImage(LOGO2,'PNG',R-lw,y+2*s,lw,lw*l2.naturalHeight/l2.naturalWidth);
+  y+=31*s;
+  doc.setFontSize(11*s);
   const runs=[['FORMULIR ','bold'],['CHECKLIST','bolditalic'],[' EVALUASI VERIFIKASI TINGKAT KOMPONEN DALAM NEGERI DAN','bold']];
-  let tw=0;runs.forEach(([t,s])=>{doc.setFont('helvetica',s);tw+=doc.getTextWidth(t)});
-  let tx=(L+R)/2-tw/2;runs.forEach(([t,s])=>{doc.setFont('helvetica',s);doc.text(t,tx,y);tx+=doc.getTextWidth(t)});
-  doc.setFont('helvetica','bold');doc.text('BOBOT MANFAAT PERUSAHAAN',(L+R)/2,y+5,{align:'center'});
-  y+=15;
-  // info
+  let tw=0;runs.forEach(([t,st])=>{doc.setFont('helvetica',st);tw+=doc.getTextWidth(t)});
+  let tx=(L+R)/2-tw/2;runs.forEach(([t,st])=>{doc.setFont('helvetica',st);doc.text(t,tx,y);tx+=doc.getTextWidth(t)});
+  doc.setFont('helvetica','bold');doc.text('BOBOT MANFAAT PERUSAHAAN',(L+R)/2,y+5*s,{align:'center'});
+  y+=15*s;
   const info=[['Nama Perusahaan',m.company],['Tanggal',m.date],['Tempat',m.place],['Pemeriksa',m.pemeriksa?.name||''],['Assessor',m.assessor?.name||''],['Dasar Penilaian',m.dasar],['Jenis Evaluasi',m.jenis]];
   info.forEach(([a,b])=>{
-    doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text(a,L,y);doc.text(':',L+37,y);
-    doc.setFont('helvetica','normal');doc.setFontSize(10);
-    const ls=doc.splitTextToSize(b||'',R-(L+41));(ls.length?ls:['']).forEach((t,i)=>doc.text(t,L+41,y+i*4.6));
-    y+=Math.max(1,ls.length)*4.6+1.6;
+    doc.setFont('helvetica','bold');doc.setFontSize(10.5*s);doc.text(a,L,y);doc.text(':',L+37,y);
+    doc.setFont('helvetica','normal');doc.setFontSize(10*s);
+    const ls=doc.splitTextToSize(b||'',R-(L+41));(ls.length?ls:['']).forEach((t,i)=>doc.text(t,L+41,y+i*4.6*s));
+    y+=Math.max(1,ls.length)*4.6*s+1.6*s;
   });
-  y+=5;
+  y+=5*s;
   const cell=(x,yy,w,h)=>{doc.setLineWidth(.2);doc.setDrawColor(0);doc.rect(x,yy,w,h)};
-  const tick=(cx,cy,col)=>{doc.setDrawColor(...col);doc.setLineWidth(.55);doc.line(cx-1.7,cy+.1,cx-.55,cy+1.5);doc.line(cx-.55,cy+1.5,cx+1.9,cy-1.7);doc.setDrawColor(0)};
+  const tick=(cx,cy,col)=>{doc.setDrawColor(...col);doc.setLineWidth(.55*s);doc.line(cx-1.7*s,cy+.1*s,cx-.55*s,cy+1.5*s);doc.line(cx-.55*s,cy+1.5*s,cx+1.9*s,cy-1.7*s);doc.setDrawColor(0)};
   function head(){
-    const h=7;doc.setFont('helvetica','bold');doc.setFontSize(FS);
+    const h=7*s;doc.setFont('helvetica','bold');doc.setFontSize(FS);
     cell(xNo,y,cw[0],h);cell(xC,y,xG-xC,h);cell(xG,y,cw[5],h);cell(xH,y,cw[6],h);
-    doc.text('No',xNo+cw[0]/2,y+4.7,{align:'center'});doc.text('Persyaratan Dokumen',(xC+xG)/2,y+4.7,{align:'center'});
-    doc.text('Sesuai',xG+cw[5]/2,y+4.7,{align:'center'});doc.text('Tidak Sesuai',xH+cw[6]/2,y+4.7,{align:'center'});
+    const ty=y+h/2+1.2*s;
+    doc.text('No',xNo+cw[0]/2,ty,{align:'center'});doc.text('Persyaratan Dokumen',(xC+xG)/2,ty,{align:'center'});
+    doc.text('Sesuai',xG+cw[5]/2,ty,{align:'center'});doc.text('Tidak Sesuai',xH+cw[6]/2,ty,{align:'center'});
     y+=h;
   }
   for(const sec of m.sections){
-    if(y+7+7+7>BOT){doc.addPage();y=TOP}
-    doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text(sec.title,L,y+1);y+=3;
+    if(y+21*s>BOT){doc.addPage();y=TOP}
+    doc.setFont('helvetica','bold');doc.setFontSize(10.5*s);doc.text(sec.title,L,y+1);y+=3*s;
     head();
     for(const it of sec.rows){
       const sub=it.kind==='sub';
       doc.setFont('helvetica','normal');doc.setFontSize(FS);
       const tx0=sub?xD:xC, tw0=xG-tx0-3;
       const lines=doc.splitTextToSize(it.text,tw0);
-      const h=Math.max(6.4,lines.length*LH+2.4);
+      const h=Math.max(MINH,lines.length*LH+2.4*s);
       if(y+h>BOT){doc.addPage();y=TOP;head();doc.setFont('helvetica','normal');doc.setFontSize(FS)}
       cell(xNo,y,cw[0],h);
       if(sub){cell(xC,y,cw[1],h);cell(xD,y,xG-xD,h)}else cell(xC,y,xG-xC,h);
       cell(xG,y,cw[5],h);cell(xH,y,cw[6],h);
-      const by=y+(h-lines.length*LH)/2+3.05;
+      const by=y+(h-lines.length*LH)/2+3.05*s;
       if(!sub)doc.text(it.no,xNo+cw[0]/2,by,{align:'center'});
       if(sub)doc.text(it.letter,xC+cw[1]/2,by,{align:'center'});
       lines.forEach((t,i)=>doc.text(t,tx0+1.6,by+i*LH));
@@ -1019,26 +1030,23 @@ async function exportPdf(){
       }
       y+=h;
     }
-    y+=8;
+    y+=8*s;
   }
-  // tanda tangan
-  if(y+50>BOT){doc.addPage();y=TOP+4}
-  y+=2;
-  const cxL=L+ (cw[0]+cw[1]+cw[2]+cw[3]+cw[4])/2, cxR=xG+(cw[5]+cw[6])/2;
-  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  const bh=28*s, need=2*s+5*s+bh+5*s+5*s+4;
+  if(y+need>BOT){doc.addPage();y=TOP+4}
+  y+=2*s;
+  const cxL=L+(cw[0]+cw[1]+cw[2]+cw[3]+cw[4])/2, cxR=xG+(cw[5]+cw[6])/2;
+  doc.setFont('helvetica','normal');doc.setFontSize(10*s);
   doc.text('Notulen,',cxL,y,{align:'center'});doc.text('Disetujui,',cxR,y,{align:'center'});
-  const bx=y+2,bh=28;
-  const put=(p,cx)=>{if(!p?.sig)return;const sc=Math.min(56/p.sw,(bh-2)/p.sh),w=p.sw*sc,h=p.sh*sc;doc.addImage(p.sig,'PNG',cx-w/2,bx+(bh-h)/2,w,h)};
+  const bx=y+2*s;
+  const put=(p,cx)=>{if(!p?.sig)return;const sc=Math.min(56*s/p.sw,(bh-2*s)/p.sh),w=p.sw*sc,h=p.sh*sc;doc.addImage(p.sig,'PNG',cx-w/2,bx+(bh-h)/2,w,h)};
   put(m.assessor,cxL);put(m.pemeriksa,cxR);
-  const ny=bx+bh+5;
+  const ny=bx+bh+5*s;
   doc.setFont('helvetica','bold');
   doc.text(m.assessor?`( ${m.assessor.name} )`:'( ........................ )',cxL,ny,{align:'center'});
   doc.text(m.pemeriksa?`( ${m.pemeriksa.name} )`:'( ........................ )',cxR,ny,{align:'center'});
-  doc.setFont('helvetica','normal');doc.text('Assessor',cxL,ny+5,{align:'center'});doc.text('Pemeriksa',cxR,ny+5,{align:'center'});
-  // nomor halaman
-  const n=doc.getNumberOfPages();doc.setFontSize(8);doc.setTextColor(120);
-  for(let i=1;i<=n;i++){doc.setPage(i);doc.text(`Halaman ${i} dari ${n}`,(L+R)/2,290,{align:'center'})}
-  download(doc.output('blob'),fileBase(m)+'.pdf');
+  doc.setFont('helvetica','normal');doc.text('Assessor',cxL,ny+5*s,{align:'center'});doc.text('Pemeriksa',cxR,ny+5*s,{align:'center'});
+  return doc;
 }
 
 async function run(btn,fn,okMsg){
