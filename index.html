@@ -123,6 +123,9 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
     <div class="grid">
       <div class="full"><label class="f" for="f-type">Jenis Evaluasi</label><select id="f-type" data-f="type"></select></div>
       <div class="full"><label class="f" for="f-company">Nama Perusahaan</label><input type="text" id="f-company" data-f="company" autocomplete="off"></div>
+      <div class="full"><label class="f" for="f-idBerkas">ID Berkas</label><input type="text" id="f-idBerkas" data-f="idBerkas" autocomplete="off"></div>
+      <div><label class="f" for="f-jenisBarang">Jenis Barang</label><input type="text" id="f-jenisBarang" data-f="jenisBarang" autocomplete="off"></div>
+      <div><label class="f" for="f-tipe">Tipe</label><input type="text" id="f-tipe" data-f="tipe" autocomplete="off"></div>
       <div><label class="f" for="f-date">Tanggal</label><input type="date" id="f-date" data-f="date"></div>
       <div><label class="f" for="f-place">Tempat</label><input type="text" id="f-place" data-f="place" autocomplete="off"></div>
       <div><label class="f" for="f-pemeriksa">Pemeriksa</label><select id="f-pemeriksa" data-f="pemeriksa"></select><div class="hint" id="h-pemeriksa"></div></div>
@@ -720,7 +723,7 @@ const readURL=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>r
 /* ---------- State ---------- */
 let master=store.get('qcMaster',null)||{signers:[],rules:[...DEFAULT_RULES]};
 let form=store.get('qcForm',null)||blankForm();
-function blankForm(keep){return {company:'',date:todayISO(),place:'',pemeriksa:keep?.pemeriksa||'',type:keep?.type||'',assessor:keep?.assessor||'',dasar:keep?.dasar||'',answers:{}}}
+function blankForm(keep){return {company:'',idBerkas:'',jenisBarang:'',tipe:'',date:todayISO(),place:'',pemeriksa:keep?.pemeriksa||'',type:keep?.type||'',assessor:keep?.assessor||'',dasar:keep?.dasar||'',answers:{}}}
 const saveMaster=()=>store.set('qcMaster',master);
 const saveForm=()=>store.set('qcForm',form);
 const signer=id=>master.signers.find(s=>s.id===id);
@@ -813,7 +816,7 @@ function renderSelects(){
   if(form.pemeriksa&&!signer(form.pemeriksa))form.pemeriksa=''; if(form.assessor&&!signer(form.assessor))form.assessor='';
   const rules=[...master.rules]; if(form.dasar&&!rules.includes(form.dasar))rules.push(form.dasar);
   $('#f-dasar').innerHTML=`<option value="">— Pilih dasar penilaian —</option>`+rules.map(r=>`<option ${r===form.dasar?'selected':''}>${esc(r)}</option>`).join('');
-  ['company','date','place'].forEach(k=>$('#f-'+k).value=form[k]||'');
+  ['company','idBerkas','jenisBarang','tipe','date','place'].forEach(k=>$('#f-'+k).value=form[k]||'');
   renderSigPreview();
 }
 function sigHint(el,id,role){
@@ -906,7 +909,7 @@ $('#b-file').onchange=async e=>{
 /* ---------- Model ekspor ---------- */
 function model(){
   const as=signer(form.assessor),pe=signer(form.pemeriksa);
-  return {company:form.company.trim(),date:fmtDate(form.date),dateISO:form.date,place:form.place.trim(),dasar:form.dasar,
+  return {company:form.company.trim(),idBerkas:(form.idBerkas||'').trim(),jenisBarang:(form.jenisBarang||'').trim(),tipe:(form.tipe||'').trim(),date:fmtDate(form.date),dateISO:form.date,place:form.place.trim(),dasar:form.dasar,
     assessor:as?{name:as.name,sig:as.sig,sw:as.sw,sh:as.sh}:null, pemeriksa:pe?{name:pe.name,sig:pe.sig,sw:pe.sw,sh:pe.sh}:null,
     jenis:curType()?.label||'',sections:view().map(s=>({title:s.title,rows:s.rows.map(r=>({...r,val:r.key?(form.answers[r.key]||''):''}))}))};
 }
@@ -951,7 +954,7 @@ async function exportXlsx(){
   t.alignment={horizontal:'center',vertical:'top',wrapText:true};
 
   // info umum
-  const info=[['Nama Perusahaan',m.company],['Tanggal',m.date],['Tempat',m.place],['Pemeriksa',m.pemeriksa?.name||''],['Assessor',m.assessor?.name||''],['Dasar Penilaian',m.dasar],['Jenis Evaluasi',m.jenis]];
+  const info=[['Nama Perusahaan',m.company],['ID Berkas',m.idBerkas],['Jenis Barang',m.jenisBarang],['Tipe',m.tipe],['Tanggal',m.date],['Tempat',m.place],['Pemeriksa',m.pemeriksa?.name||''],['Assessor',m.assessor?.name||''],['Dasar Penilaian',m.dasar],['Jenis Evaluasi',m.jenis]];
   let r=8;
   info.forEach(([k,v])=>{
     ws.mergeCells(r,2,r,4);ws.mergeCells(r,6,r,8);
@@ -1040,7 +1043,7 @@ function drawPdf(jsPDF,m,l1,l2,s){
   let tx=(L+R)/2-tw/2;runs.forEach(([t,st])=>{doc.setFont('helvetica',st);doc.text(t,tx,y);tx+=doc.getTextWidth(t)});
   doc.setFont('helvetica','bold');doc.text('BOBOT MANFAAT PERUSAHAAN',(L+R)/2,y+5*s,{align:'center'});
   y+=15*s;
-  const info=[['Nama Perusahaan',m.company],['Tanggal',m.date],['Tempat',m.place],['Pemeriksa',m.pemeriksa?.name||''],['Assessor',m.assessor?.name||''],['Dasar Penilaian',m.dasar],['Jenis Evaluasi',m.jenis]];
+  const info=[['Nama Perusahaan',m.company],['ID Berkas',m.idBerkas],['Jenis Barang',m.jenisBarang],['Tipe',m.tipe],['Tanggal',m.date],['Tempat',m.place],['Pemeriksa',m.pemeriksa?.name||''],['Assessor',m.assessor?.name||''],['Dasar Penilaian',m.dasar],['Jenis Evaluasi',m.jenis]];
   info.forEach(([a,b])=>{
     doc.setFont('helvetica','bold');doc.setFontSize(10.5*s);doc.text(a,L,y);doc.text(':',L+37,y);
     doc.setFont('helvetica','normal');doc.setFontSize(10*s);
