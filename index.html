@@ -144,6 +144,20 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
 </section>
 
 <section class="panel" id="p-master" hidden>
+  <div class="card" id="sync-card">
+    <h2>Penyimpanan Bersama</h2>
+    <p class="sub" id="sync-sub"></p>
+    <div class="grid">
+      <div class="full"><label class="f" for="s-url">Alamat Apps Script (berakhiran /exec)</label><input type="text" id="s-url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
+      <div class="full"><label class="f" for="s-key">Kode akses</label><input type="password" id="s-key" autocomplete="off"></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn primary" id="s-connect">Hubungkan</button>
+      <button class="btn" id="s-pull">Muat ulang dari server</button>
+      <button class="btn danger" id="s-off">Putuskan</button>
+    </div>
+  </div>
+
   <div class="card">
     <h2 id="sg-form-title">Tambah Penandatangan</h2>
     <p class="sub">Unggah scan tanda tangan (PNG disarankan, latar transparan lebih baik). Tepi kosong dipangkas otomatis.</p>
@@ -711,6 +725,40 @@ const saveMaster=()=>store.set('qcMaster',master);
 const saveForm=()=>store.set('qcForm',form);
 const signer=id=>master.signers.find(s=>s.id===id);
 
+/* ---------- Penyimpanan bersama (Google Apps Script) ---------- */
+const DEFAULT_SYNC_URL='';
+const syncCfg=()=>store.get('qcSync',null)||{url:DEFAULT_SYNC_URL,key:''};
+const syncOn=()=>{const c=syncCfg();return !!(c.url&&c.key)};
+async function api(action,payload={}){
+  const c=syncCfg();let r;
+  try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,key:c.key,...payload})});}
+  catch(e){throw new Error('Tidak dapat terhubung ke server. Periksa koneksi atau alamat Apps Script.')}
+  if(!r.ok)throw new Error('Server menjawab '+r.status);
+  let j;try{j=await r.json()}catch(e){throw new Error('Jawaban server tidak valid. Pastikan akses deployment diatur "Anyone".')}
+  if(!j.ok)throw new Error(j.error||'Gagal');
+  return j;
+}
+function applyServer(j){master={signers:j.master.signers||[],rules:j.master.rules||[]};store.set('qcMaster',master);renderMaster();renderSelects();}
+function setSyncState(kind,msg){
+  const el=$('#sync-sub');if(!el)return;
+  el.textContent=kind==='off'?'Belum terhubung. Data penandatangan hanya tersimpan di browser ini.':kind==='load'?'Menghubungkan…':kind==='ok'?'Terhubung. Data penandatangan dipakai bersama semua pengguna.':'Gagal terhubung: '+msg+' (memakai salinan terakhir di browser ini).';
+  el.style.color=kind==='ok'?'var(--ok)':kind==='err'?'var(--bad)':'';
+}
+async function pull(silent){
+  if(!syncOn()){setSyncState('off');return false}
+  setSyncState('load');
+  try{applyServer(await api('get'));setSyncState('ok');return true}
+  catch(e){setSyncState('err',e.message);if(!silent)toast(e.message,1);return false}
+}
+/* Simpan perubahan: ke server bila terhubung, bila tidak ke browser saja */
+async function commit(action,payload,localFn){
+  if(syncOn()){
+    try{applyServer(await api(action,payload));setSyncState('ok');return true}
+    catch(e){toast(e.message,1);return false}
+  }
+  localFn();return saveMaster();
+}
+
 /* ---------- Tab ---------- */
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function showTab(t){
@@ -817,12 +865,15 @@ $('#m-file').onchange=async e=>{
 };
 function resetSignerForm(){editId=null;pendingSig=null;$('#m-name').value='';$('#m-assessor').checked=true;$('#m-pemeriksa').checked=false;$('#m-file').value='';$('#m-prev').textContent='Belum ada';$('#sg-form-title').textContent='Tambah Penandatangan';$('#m-cancel').hidden=true;$('#m-save').textContent='Simpan'}
 $('#m-cancel').onclick=resetSignerForm;
-$('#m-save').onclick=()=>{
+$('#m-save').onclick=async()=>{
   const name=$('#m-name').value.trim(); const as=$('#m-assessor').checked,pe=$('#m-pemeriksa').checked;
   if(!name)return toast('Nama wajib diisi',1); if(!as&&!pe)return toast('Pilih minimal satu peran',1);
-  if(editId){const s=signer(editId);Object.assign(s,{name,assessor:as,pemeriksa:pe});if(pendingSig)Object.assign(s,pendingSig);}
-  else master.signers.push({id:uid(),name,assessor:as,pemeriksa:pe,...(pendingSig||{sig:null,sw:0,sh:0})});
-  if(!saveMaster())return; resetSignerForm();renderMaster();toast('Tersimpan');
+  const base=editId?{...signer(editId)}:{id:uid(),sig:null,sw:0,sh:0};
+  const s={...base,name,assessor:as,pemeriksa:pe,...(pendingSig||{})};
+  const btn=$('#m-save');btn.disabled=true;
+  const ok=await commit('upsertSigner',{signer:s},()=>{const k=master.signers.findIndex(x=>x.id===s.id);if(k>=0)master.signers[k]=s;else master.signers.push(s)});
+  btn.disabled=false;if(!ok)return;
+  resetSignerForm();renderMaster();renderSelects();toast('Tersimpan');
 };
 function renderMaster(){
   $('#m-list').innerHTML=master.signers.length?master.signers.map(s=>`<div class="signer" data-id="${s.id}">
@@ -833,21 +884,22 @@ function renderMaster(){
 }
 $('#m-list').onclick=e=>{
   const row=e.target.closest('.signer'); if(!row)return; const s=signer(row.dataset.id);
-  if(e.target.closest('[data-del]')){ if(!confirm(`Hapus ${s.name}?`))return; master.signers=master.signers.filter(x=>x!==s);
-    if(form.assessor===s.id)form.assessor='';if(form.pemeriksa===s.id)form.pemeriksa='';saveMaster();saveForm();renderMaster();}
+  if(e.target.closest('[data-del]')){ if(!confirm(`Hapus ${s.name}?`))return; const sid=s.id;
+    commit('deleteSigner',{id:sid},()=>{master.signers=master.signers.filter(x=>x.id!==sid)}).then(ok=>{if(!ok)return;
+      if(form.assessor===sid)form.assessor='';if(form.pemeriksa===sid)form.pemeriksa='';saveForm();renderMaster();renderSelects()});}
   if(e.target.closest('[data-edit]')){editId=s.id;pendingSig=null;$('#m-name').value=s.name;$('#m-assessor').checked=s.assessor;$('#m-pemeriksa').checked=s.pemeriksa;$('#m-file').value='';
     $('#m-prev').innerHTML=s.sig?`<img alt="" src="${s.sig}">`:'Belum ada';$('#sg-form-title').textContent='Ubah Penandatangan';$('#m-cancel').hidden=false;$('#m-save').textContent='Simpan perubahan';window.scrollTo(0,0);$('#m-name').focus();}
 };
-$('#r-add').onclick=()=>{const v=$('#r-new').value.trim();if(!v)return;if(!master.rules.includes(v))master.rules.push(v);$('#r-new').value='';saveMaster();renderMaster()};
+$('#r-add').onclick=async()=>{const v=$('#r-new').value.trim();if(!v)return;const rules=[...master.rules];if(!rules.includes(v))rules.push(v);if(await commit('setRules',{rules},()=>{master.rules=rules})){$('#r-new').value='';renderMaster();renderSelects()}};
 $('#r-new').onkeydown=e=>{if(e.key==='Enter')$('#r-add').click()};
-$('#r-list').onclick=e=>{const b=e.target.closest('[data-rdel]');if(!b)return;master.rules.splice(+b.dataset.rdel,1);saveMaster();renderMaster()};
+$('#r-list').onclick=async e=>{const b=e.target.closest('[data-rdel]');if(!b)return;const rules=master.rules.filter((_,i)=>i!==+b.dataset.rdel);if(await commit('setRules',{rules},()=>{master.rules=rules})){renderMaster();renderSelects()}};
 $('#b-export').onclick=()=>{download(new Blob([JSON.stringify({app:'qc-tkdn',v:1,master},null,1)],{type:'application/json'}),`Cadangan QC TKDN ${todayISO()}.json`)};
 $('#b-import').onclick=()=>$('#b-file').click();
 $('#b-file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{const j=JSON.parse(await f.text());if(!j.master||!Array.isArray(j.master.signers))throw 0;
     if(!confirm('Ganti seluruh data penandatangan dan dasar penilaian saat ini dengan isi cadangan?'))return;
-    master={signers:j.master.signers,rules:j.master.rules||[]};saveMaster();renderMaster();renderSelects();toast('Data dipulihkan');}
+    const nm={signers:j.master.signers,rules:j.master.rules||[]};if(await commit('replaceAll',{master:nm},()=>{master=nm})){renderMaster();renderSelects();toast('Data dipulihkan');}}
   catch(err){toast('File cadangan tidak valid',1)} e.target.value='';
 };
 
@@ -1059,7 +1111,19 @@ $('#a-xlsx').onclick=e=>run(e.currentTarget,exportXlsx,'File Excel diunduh');
 $('#a-pdf').onclick=e=>run(e.currentTarget,exportPdf,'File PDF diunduh');
 
 /* ---------- Init ---------- */
-renderChecklist();renderSelects();renderMaster();
+$('#s-url').value=syncCfg().url||'';$('#s-key').value=syncCfg().key||'';
+$('#s-connect').onclick=async()=>{
+  const url=$('#s-url').value.trim().replace(/\/macros\/u\/\d+\//,'/macros/'),key=$('#s-key').value.trim();
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url))return toast('Alamat harus berakhiran /exec dan berawalan https://script.google.com/macros/s/',1);
+  if(!key)return toast('Kode akses wajib diisi',1);
+  const old=syncCfg();store.set('qcSync',{url,key});setSyncState('load');
+  try{applyServer(await api('merge',{master}));setSyncState('ok');toast('Terhubung. Data di browser ini sudah digabung ke server.')}
+  catch(e){store.set('qcSync',old);setSyncState(syncOn()?'ok':'off');toast(e.message,1)}
+};
+$('#s-pull').onclick=async()=>{if(!syncOn())return toast('Hubungkan dahulu',1);if(await pull(false))toast('Data dimuat dari server')};
+$('#s-off').onclick=()=>{if(!confirm('Putuskan dari penyimpanan bersama? Salinan di browser ini tetap ada.'))return;store.set('qcSync',{url:'',key:''});$('#s-key').value='';setSyncState('off')};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull(true)});
+renderChecklist();renderSelects();renderMaster();setSyncState(syncOn()?'load':'off');pull(true);
 </script>
 </body>
 </html>
