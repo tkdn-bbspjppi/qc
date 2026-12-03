@@ -96,6 +96,11 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
 .up .prev img{max-width:100%;max-height:100%}
 .rule{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
 .rule:first-child{border-top:0}.rule span{flex:1}
+.help h3{font-size:15px;margin:20px 0 6px}.help h3:first-of-type{margin-top:4px}
+.help p{margin:6px 0}.help ol,.help ul{margin:6px 0 0;padding-left:22px}.help li{margin:5px 0}
+.help table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13.5px}
+.help th,.help td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}.help th{background:var(--soft)}
+.help .note{background:var(--warn-soft);color:var(--warn);border-radius:9px;padding:9px 12px;margin-top:10px;font-size:13.5px}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#1d2320;color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 .toast.show{opacity:1}.toast.err{background:#a3191f}
 @media (max-width:640px){
@@ -112,6 +117,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
   <nav class="tabs" role="tablist">
     <button role="tab" id="tab-form" aria-selected="true" data-tab="form">Formulir</button>
     <button role="tab" id="tab-master" aria-selected="false" data-tab="master">Penandatangan &amp; Data</button>
+    <button role="tab" id="tab-help" aria-selected="false" data-tab="help">Petunjuk</button>
   </nav>
 </div></header>
 
@@ -169,6 +175,8 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
       <div><label class="f">Peran</label><div class="checks"><label><input type="checkbox" id="m-assessor" checked> Assessor</label><label><input type="checkbox" id="m-pemeriksa"> Pemeriksa</label></div></div>
       <div class="full"><label class="f">File tanda tangan</label>
         <div class="up"><div class="prev" id="m-prev">Belum ada</div><input type="file" id="m-file" accept="image/png,image/jpeg,image/webp"></div></div>
+      <div id="pin-cur-wrap" hidden><label class="f" for="m-pin" id="m-pin-lbl">PIN tanda tangan ini</label><input type="password" id="m-pin" autocomplete="off"></div>
+      <div id="pin-new-wrap" hidden><label class="f" for="m-newpin" id="m-newpin-lbl">PIN</label><input type="password" id="m-newpin" autocomplete="off"><div class="hint" id="m-pin-hint"></div></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:14px">
       <button class="btn primary" id="m-save">Simpan</button><button class="btn" id="m-cancel" hidden>Batal ubah</button>
@@ -185,10 +193,10 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
     <h2>Dasar Penilaian</h2>
     <p class="sub">Pilihan pada dropdown “Dasar Penilaian”.</p>
     <div class="list" id="r-list"></div>
-    <div style="display:flex;gap:8px;margin-top:12px"><input type="text" id="r-new" placeholder="Tambah aturan baru…" autocomplete="off"><button class="btn" id="r-add">Tambah</button></div>
+    <div id="r-add-row" style="display:flex;gap:8px;margin-top:12px"><input type="text" id="r-new" placeholder="Tambah aturan baru…" autocomplete="off"><button class="btn" id="r-add">Tambah</button></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="backup-card">
     <h2>Cadangan Data</h2>
     <p class="sub">Data tersimpan di browser ini. Simpan cadangan agar tanda tangan tidak hilang bila browser dibersihkan atau file aplikasi dipindah.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -196,6 +204,69 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
       <button class="btn" id="b-import">Pulihkan dari cadangan…</button>
       <input type="file" id="b-file" accept="application/json,.json" hidden>
     </div>
+  </div>
+</section>
+<section class="panel help" id="p-help" hidden>
+  <div class="card">
+    <h2>Petunjuk Penggunaan</h2>
+    <p class="sub">Ringkasan cara memakai aplikasi ini.</p>
+    <h3>1. Mengisi formulir</h3>
+    <ol>
+      <li>Buka tab <b>Formulir</b>, lalu pilih <b>Jenis Evaluasi</b>. Butir formulir menyesuaikan pilihan itu.</li>
+      <li>Isi Nama Perusahaan, ID Berkas, Jenis Barang, Tipe, Tanggal, dan Tempat.</li>
+      <li>Pilih <b>Pemeriksa</b>, <b>Assessor</b>, dan <b>Dasar Penilaian</b> dari daftar. Tanda tangan terisi otomatis.</li>
+      <li>Tandai tiap butir <b>Sesuai</b> atau <b>Tidak sesuai</b>. Klik sekali lagi untuk mengosongkan. Tombol “Semua sesuai” mempercepat.</li>
+      <li>Klik <b>Unduh Excel</b> atau <b>Unduh PDF</b>. Hasilnya sudah memuat tanda tangan dan muat satu halaman.</li>
+      <li>Untuk berkas berikutnya, klik <b>Formulir Baru</b>.</li>
+    </ol>
+    <p>Isian formulir tersimpan otomatis di browser Anda sendiri dan <b>tidak dibagikan</b> ke pengguna lain. Selesaikan dan unduh hasilnya sebelum berpindah komputer.</p>
+
+    <h3>2. Menghubungkan ke penyimpanan bersama (sekali saja)</h3>
+    <ol>
+      <li>Buka tab <b>Penandatangan &amp; Data</b>, kartu <b>Penyimpanan Bersama</b>.</li>
+      <li>Isi <b>alamat Apps Script</b> dan <b>kode akses</b> dari admin, lalu klik <b>Hubungkan</b>.</li>
+      <li>Daftar penandatangan dan Dasar Penilaian langsung muncul dan sama untuk semua pengguna.</li>
+    </ol>
+
+    <h3>3. Menambah dan memperbarui tanda tangan Anda</h3>
+    <ol>
+      <li><b>Belum terdaftar:</b> di kartu <i>Tambah Penandatangan</i>, isi nama beserta gelar, centang peran (Assessor dan/atau Pemeriksa), unggah file tanda tangan, <b>buat PIN</b> (4–12 karakter), lalu Simpan.</li>
+      <li><b>Memperbarui:</b> pada daftar, klik <b>Ubah</b> di baris nama Anda, masukkan PIN Anda, ganti file tanda tangan atau data lain, lalu Simpan.</li>
+      <li><b>Lupa PIN:</b> minta admin mengatur ulang PIN Anda.</li>
+    </ol>
+    <p><b>Menyiapkan file tanda tangan:</b></p>
+    <ul>
+      <li>Tanda tangan dengan tinta gelap di kertas putih, difoto atau discan tegak dan terang, tanpa bayangan.</li>
+      <li>Format PNG paling baik (latar transparan lebih baik lagi). JPG dan WebP juga bisa.</li>
+      <li>Tepi putih dipangkas otomatis. Pastikan pratinjau di kotak “File tanda tangan” terlihat jelas sebelum menyimpan.</li>
+    </ul>
+    <div class="note">Jaga PIN Anda. Siapa pun yang tahu PIN dapat mengganti tanda tangan Anda. Tanda tangan yang diganti akan langsung muncul pada dokumen semua pengguna.</div>
+
+    <h3>4. Hak akses</h3>
+    <table>
+      <tr><th>Tindakan</th><th>Pengguna</th><th>Admin</th></tr>
+      <tr><td>Memilih nama dan membuat dokumen</td><td>Ya</td><td>Ya</td></tr>
+      <tr><td>Menambah penandatangan baru</td><td>Ya (wajib membuat PIN)</td><td>Ya</td></tr>
+      <tr><td>Memperbarui tanda tangan</td><td>Hanya miliknya (dengan PIN)</td><td>Semua</td></tr>
+      <tr><td>Menghapus penandatangan, atur ulang PIN</td><td>Tidak</td><td>Ya</td></tr>
+      <tr><td>Mengelola Dasar Penilaian, cadangan data</td><td>Tidak</td><td>Ya</td></tr>
+    </table>
+    <p>Hak akses ditentukan oleh kode akses yang dimasukkan: kode pengguna atau kode admin.</p>
+
+    <h3>5. Jika ada masalah</h3>
+    <ul>
+      <li><b>Dropdown Pemeriksa/Assessor kosong:</b> belum terhubung ke penyimpanan bersama, atau penandatangan belum ditambahkan dengan peran yang sesuai.</li>
+      <li><b>“Gagal terhubung”:</b> periksa internet, alamat Apps Script, dan kode akses. Aplikasi memakai salinan terakhir di browser selama itu.</li>
+      <li><b>Setelah ada pembaruan aplikasi:</b> tekan <b>Ctrl+F5</b> agar versi terbaru dimuat.</li>
+      <li>Gunakan Chrome atau Edge terbaru. Jendela Incognito tidak menyimpan isian formulir.</li>
+    </ul>
+
+    <h3>6. Untuk admin</h3>
+    <ul>
+      <li>Unduh <b>cadangan (.json)</b> secara berkala di tab Penandatangan &amp; Data.</li>
+      <li>Ganti kode akses pengguna dan admin saat ada orang yang keluar dari tim. Caranya ada di <code>PANDUAN.md</code> pada repositori.</li>
+      <li>Hapus penandatangan yang sudah tidak aktif, dan atur ulang PIN yang lupa lewat tombol <b>Ubah</b>.</li>
+    </ul>
   </div>
 </section>
 </main>
@@ -741,10 +812,14 @@ async function api(action,payload={}){
   if(!j.ok)throw new Error(j.error||'Gagal');
   return j;
 }
-function applyServer(j){master={signers:j.master.signers||[],rules:j.master.rules||[]};store.set('qcMaster',master);renderMaster();renderSelects();}
+const isAdmin=()=>!syncOn()||syncCfg().role==='admin';
+function applyServer(j){
+  if(j.role)store.set('qcSync',{...syncCfg(),role:j.role});
+  master={signers:j.master.signers||[],rules:j.master.rules||[]};store.set('qcMaster',master);renderMaster();renderSelects();
+}
 function setSyncState(kind,msg){
   const el=$('#sync-sub');if(!el)return;
-  el.textContent=kind==='off'?'Belum terhubung. Data penandatangan hanya tersimpan di browser ini.':kind==='load'?'Menghubungkan…':kind==='ok'?'Terhubung. Data penandatangan dipakai bersama semua pengguna.':'Gagal terhubung: '+msg+' (memakai salinan terakhir di browser ini).';
+  el.textContent=kind==='off'?'Belum terhubung. Data penandatangan hanya tersimpan di browser ini.':kind==='load'?'Menghubungkan…':kind==='ok'?'Terhubung sebagai '+(isAdmin()?'Admin':'Pengguna')+'. Data penandatangan dipakai bersama semua pengguna.':'Gagal terhubung: '+msg+' (memakai salinan terakhir di browser ini).';
   el.style.color=kind==='ok'?'var(--ok)':kind==='err'?'var(--bad)':'';
 }
 async function pull(silent){
@@ -766,7 +841,7 @@ async function commit(action,payload,localFn){
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function showTab(t){
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
-  $('#p-form').hidden=t!=='form'; $('#p-master').hidden=t!=='master';
+  ['form','master','help'].forEach(x=>$('#p-'+x).hidden=x!==t);
   $('#bar').style.display=t==='form'?'':'none';
   if(t==='form'){renderSelects();renderSigPreview();}
   window.scrollTo(0,0);
@@ -866,24 +941,38 @@ $('#m-file').onchange=async e=>{
   try{pendingSig=await processSig(f);$('#m-prev').innerHTML=`<img alt="" src="${pendingSig.sig}">`;}
   catch(err){pendingSig=null;e.target.value='';$('#m-prev').textContent='Belum ada';toast(err.message,1);}
 };
-function resetSignerForm(){editId=null;pendingSig=null;$('#m-name').value='';$('#m-assessor').checked=true;$('#m-pemeriksa').checked=false;$('#m-file').value='';$('#m-prev').textContent='Belum ada';$('#sg-form-title').textContent='Tambah Penandatangan';$('#m-cancel').hidden=true;$('#m-save').textContent='Simpan'}
+function resetSignerForm(){editId=null;pendingSig=null;$('#m-name').value='';$('#m-assessor').checked=true;$('#m-pemeriksa').checked=false;$('#m-file').value='';$('#m-pin').value='';$('#m-newpin').value='';$('#m-prev').textContent='Belum ada';$('#sg-form-title').textContent='Tambah Penandatangan';$('#m-cancel').hidden=true;$('#m-save').textContent='Simpan';updatePinUI()}
 $('#m-cancel').onclick=resetSignerForm;
 $('#m-save').onclick=async()=>{
   const name=$('#m-name').value.trim(); const as=$('#m-assessor').checked,pe=$('#m-pemeriksa').checked;
   if(!name)return toast('Nama wajib diisi',1); if(!as&&!pe)return toast('Pilih minimal satu peran',1);
+  if(syncOn()&&!isAdmin()){
+    if(!editId&&($('#m-newpin').value.length<4||$('#m-newpin').value.length>12))return toast('Buat PIN 4–12 karakter',1);
+    if(editId&&!$('#m-pin').value)return toast('Masukkan PIN tanda tangan ini',1);
+  }
   const base=editId?{...signer(editId)}:{id:uid(),sig:null,sw:0,sh:0};
   const s={...base,name,assessor:as,pemeriksa:pe,...(pendingSig||{})};
   const btn=$('#m-save');btn.disabled=true;
-  const ok=await commit('upsertSigner',{signer:s},()=>{const k=master.signers.findIndex(x=>x.id===s.id);if(k>=0)master.signers[k]=s;else master.signers.push(s)});
+  const ok=await commit(editId?'updateSigner':'addSigner',editId?{signer:s,pin:$('#m-pin').value,newPin:$('#m-newpin').value}:{signer:s,pin:$('#m-newpin').value},()=>{const k=master.signers.findIndex(x=>x.id===s.id);if(k>=0)master.signers[k]=s;else master.signers.push(s)});
   btn.disabled=false;if(!ok)return;
   resetSignerForm();renderMaster();renderSelects();toast('Tersimpan');
 };
 function renderMaster(){
   $('#m-list').innerHTML=master.signers.length?master.signers.map(s=>`<div class="signer" data-id="${s.id}">
     <div class="thumb">${s.sig?`<img alt="" src="${s.sig}">`:'<span>tanpa TTD</span>'}</div>
-    <div class="info"><b>${esc(s.name)}</b>${s.assessor?'<span class="tag">Assessor</span>':''}${s.pemeriksa?'<span class="tag">Pemeriksa</span>':''}</div>
-    <button class="btn sm" data-edit>Ubah</button><button class="btn sm danger" data-del>Hapus</button></div>`).join(''):'<div class="empty">Belum ada penandatangan. Tambahkan di atas.</div>';
-  $('#r-list').innerHTML=master.rules.length?master.rules.map((r,i)=>`<div class="rule"><span>${esc(r)}</span><button class="btn sm danger" data-rdel="${i}">Hapus</button></div>`).join(''):'<div class="empty">Belum ada aturan.</div>';
+    <div class="info"><b>${esc(s.name)}</b>${s.assessor?'<span class="tag">Assessor</span>':''}${s.pemeriksa?'<span class="tag">Pemeriksa</span>':''}${syncOn()&&!s.hasPin?'<span class="tag">belum ada PIN</span>':''}</div>
+    ${(isAdmin()||!syncOn()||s.hasPin)?'<button class="btn sm" data-edit>Ubah</button>':'<span class="tag">hubungi admin</span>'}${isAdmin()?'<button class="btn sm danger" data-del>Hapus</button>':''}</div>`).join(''):'<div class="empty">Belum ada penandatangan. Tambahkan di atas.</div>';
+  $('#r-list').innerHTML=master.rules.length?master.rules.map((r,i)=>`<div class="rule"><span>${esc(r)}</span>${isAdmin()?`<button class="btn sm danger" data-rdel="${i}">Hapus</button>`:''}</div>`).join(''):'<div class="empty">Belum ada aturan.</div>';
+  $('#r-add-row').hidden=!isAdmin();$('#backup-card').hidden=!isAdmin();updatePinUI();
+}
+function updatePinUI(){
+  const cur=$('#pin-cur-wrap'),nw=$('#pin-new-wrap'),adm=isAdmin();
+  if(!syncOn()){cur.hidden=nw.hidden=true;return}
+  cur.hidden=!(editId&&!adm);nw.hidden=false;
+  if(!editId){$('#m-newpin-lbl').textContent=adm?'PIN (opsional untuk admin)':'Buat PIN (4–12 karakter) *';
+    $('#m-pin-hint').textContent=adm?'':'PIN dibutuhkan setiap kali Anda memperbarui tanda tangan ini. Ingat atau catat PIN Anda.'}
+  else if(adm){$('#m-newpin-lbl').textContent='Atur / ganti PIN (opsional)';$('#m-pin-hint').textContent='Kosongkan bila PIN tidak diubah.'}
+  else{$('#m-pin-lbl').textContent='PIN tanda tangan ini *';$('#m-newpin-lbl').textContent='PIN baru (opsional)';$('#m-pin-hint').textContent='Kosongkan bila PIN tidak diubah.'}
 }
 $('#m-list').onclick=e=>{
   const row=e.target.closest('.signer'); if(!row)return; const s=signer(row.dataset.id);
@@ -891,7 +980,7 @@ $('#m-list').onclick=e=>{
     commit('deleteSigner',{id:sid},()=>{master.signers=master.signers.filter(x=>x.id!==sid)}).then(ok=>{if(!ok)return;
       if(form.assessor===sid)form.assessor='';if(form.pemeriksa===sid)form.pemeriksa='';saveForm();renderMaster();renderSelects()});}
   if(e.target.closest('[data-edit]')){editId=s.id;pendingSig=null;$('#m-name').value=s.name;$('#m-assessor').checked=s.assessor;$('#m-pemeriksa').checked=s.pemeriksa;$('#m-file').value='';
-    $('#m-prev').innerHTML=s.sig?`<img alt="" src="${s.sig}">`:'Belum ada';$('#sg-form-title').textContent='Ubah Penandatangan';$('#m-cancel').hidden=false;$('#m-save').textContent='Simpan perubahan';window.scrollTo(0,0);$('#m-name').focus();}
+    $('#m-prev').innerHTML=s.sig?`<img alt="" src="${s.sig}">`:'Belum ada';$('#sg-form-title').textContent='Ubah Penandatangan';$('#m-cancel').hidden=false;$('#m-save').textContent='Simpan perubahan';$('#m-pin').value='';$('#m-newpin').value='';updatePinUI();window.scrollTo(0,0);$('#m-name').focus();}
 };
 $('#r-add').onclick=async()=>{const v=$('#r-new').value.trim();if(!v)return;const rules=[...master.rules];if(!rules.includes(v))rules.push(v);if(await commit('setRules',{rules},()=>{master.rules=rules})){$('#r-new').value='';renderMaster();renderSelects()}};
 $('#r-new').onkeydown=e=>{if(e.key==='Enter')$('#r-add').click()};
@@ -1120,7 +1209,7 @@ $('#s-connect').onclick=async()=>{
   if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url))return toast('Alamat harus berakhiran /exec dan berawalan https://script.google.com/macros/s/',1);
   if(!key)return toast('Kode akses wajib diisi',1);
   const old=syncCfg();store.set('qcSync',{url,key});setSyncState('load');
-  try{applyServer(await api('merge',{master}));setSyncState('ok');toast('Terhubung. Data di browser ini sudah digabung ke server.')}
+  try{applyServer(await api('connect',{master}));setSyncState('ok');toast('Terhubung sebagai '+(isAdmin()?'Admin (data browser ini digabung ke server)':'Pengguna'))}
   catch(e){store.set('qcSync',old);setSyncState(syncOn()?'ok':'off');toast(e.message,1)}
 };
 $('#s-pull').onclick=async()=>{if(!syncOn())return toast('Hubungkan dahulu',1);if(await pull(false))toast('Data dimuat dari server')};
